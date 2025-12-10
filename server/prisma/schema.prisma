@@ -1,0 +1,185 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id @default(uuid())
+  username      String    @unique
+  email         String    @unique
+  password      String
+  role          Role      @default(USER)
+  firstName     String?
+  lastName      String?
+  phone         String?
+  isActive      Boolean   @default(true)
+  lastLogin     DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  createdShows  Show[]
+  @@map("users")
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  USER
+}
+
+model Show {
+  id              String      @id @default(uuid())
+  showName        String
+  showDate        DateTime
+  closingDate     DateTime
+  venue           String
+  city            String
+  state           String
+  country         String
+  showType        ShowType
+  status          ShowStatus  @default(UPCOMING)
+  entryFee        Float       @default(0)
+  maxEntries      Int?
+  currentEntries  Int         @default(0)
+  notes           String?
+  createdById     String
+  createdBy       User        @relation(fields: [createdById], references: [id])
+  registrations   Registration[]
+  awards          Award[]
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  @@map("shows")
+}
+
+enum ShowType {
+  CHAMPIONSHIP
+  OPEN
+  SPECIALTY
+}
+
+enum ShowStatus {
+  UPCOMING
+  OPEN_FOR_ENTRIES
+  ONGOING
+  COMPLETED
+}
+
+model Breed {
+  id              String   @id @default(uuid())
+  name            String   @unique
+  groupNumber     Int
+  groupName       String
+  origin          String?
+  registrations   Registration[]
+  @@map("breeds")
+}
+
+model Dog {
+  id                  String    @id @default(uuid())
+  dogName             String
+  breedName           String
+  dateOfBirth         DateTime
+  gender              Gender
+  color               String?
+  microchipNumber     String?   @unique
+  kcRegistrationNumber String?
+  ownerName           String
+  ownerAddress        String
+  ownerPhone          String
+  ownerEmail          String
+  breederName         String?
+  sireName            String?
+  damName             String?
+  registrations       Registration[]
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  @@map("dogs")
+}
+
+enum Gender {
+  MALE
+  FEMALE
+}
+
+model Registration {
+  id                String            @id @default(uuid())
+  exhibitNumber     String
+  dogId             String
+  dog               Dog               @relation(fields: [dogId], references: [id], onDelete: Cascade)
+  showId            String
+  show              Show              @relation(fields: [showId], references: [id], onDelete: Cascade)
+  breedId           String
+  breed             Breed             @relation(fields: [breedId], references: [id])
+  breedGroup        Int
+  ageInMonths       Int
+  ageClass          AgeClass
+  paymentStatus     PaymentStatus     @default(PENDING)
+  amount            Float?
+  status            RegistrationStatus @default(REGISTERED)
+  notes             String?
+  awards            Award[]
+  registeredAt      DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+  @@unique([showId, exhibitNumber])
+  @@map("registrations")
+}
+
+enum AgeClass {
+  A
+  B
+  C
+  D
+  E
+  F
+  G
+  H
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  REFUNDED
+}
+
+enum RegistrationStatus {
+  REGISTERED
+  APPROVED
+  CHECKED_IN
+  JUDGED
+  WITHDRAWN
+}
+
+model Award {
+  id              String     @id @default(uuid())
+  registrationId  String
+  registration    Registration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  showId          String
+  show            Show       @relation(fields: [showId], references: [id], onDelete: Cascade)
+  awardType       AwardType
+  judgeName       String?
+  ringNumber      Int?
+  notes           String?
+  awardedAt       DateTime   @default(now())
+  @@map("awards")
+}
+
+enum AwardType {
+  BOB
+  RBOB
+  CC
+  RCC
+  BOS
+  GROUP_1
+  GROUP_2
+  GROUP_3
+  GROUP_4
+  BIS
+  RBIS
+}
+
