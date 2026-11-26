@@ -24,6 +24,7 @@ model User {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   createdShows  Show[]
+  createdRuleProfiles RuleProfile[]
   @@map("users")
 }
 
@@ -52,6 +53,8 @@ model Show {
   createdBy       User        @relation(fields: [createdById], references: [id])
   registrations   Registration[]
   awards          Award[]
+  rings           ShowRing[]
+  ruleProfiles    RuleProfile[]
   createdAt       DateTime    @default(now())
   updatedAt       DateTime    @updatedAt
   @@map("shows")
@@ -68,6 +71,52 @@ enum ShowStatus {
   OPEN_FOR_ENTRIES
   ONGOING
   COMPLETED
+}
+
+model ShowRing {
+  id                String            @id @default(uuid())
+  showId            String
+  show              Show              @relation(fields: [showId], references: [id], onDelete: Cascade)
+  ringNumber        Int
+  label             String?
+  judgeAssignments JudgeAssignment[]
+
+  @@unique([showId, ringNumber])
+  @@unique([showId, id])
+  @@map("show_rings")
+}
+
+model JudgeAssignment {
+  id        String   @id @default(uuid())
+  showId    String
+  ringId    String
+  ring      ShowRing @relation(fields: [showId, ringId], references: [showId, id], onDelete: Cascade)
+  /// Canonical slot for this ring: FINAL or GROUP:<positive group number>.
+  scope     String
+  judgeName String
+
+  @@unique([showId, ringId, scope])
+  @@map("judge_assignments")
+}
+
+model RuleProfile {
+  id                 String   @id @default(uuid())
+  showId             String
+  show               Show     @relation(fields: [showId], references: [id], onDelete: Restrict)
+  version            Int
+  authority          String   @default("KCI")
+  scheduleTitle      String
+  scheduleReference String
+  definition        Json?
+  notes              String?
+  showDateSnapshot   DateTime
+  createdById        String
+  createdBy          User     @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt          DateTime @default(now())
+
+  @@unique([showId, version])
+  @@index([createdById])
+  @@map("rule_profiles")
 }
 
 model Breed {
