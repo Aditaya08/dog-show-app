@@ -189,14 +189,23 @@ export const getShows = async (req: Request, res: Response) => {
 
     const shows = await prisma.show.findMany({
       where,
-      include: {
-        createdBy: {
-          select: {
-            id: true,
-            username: true,
-            email: true,
-          },
-        },
+      select: {
+        id: true,
+        showName: true,
+        showDate: true,
+        closingDate: true,
+        venue: true,
+        city: true,
+        state: true,
+        country: true,
+        showType: true,
+        status: true,
+        entryFee: true,
+        maxEntries: true,
+        currentEntries: true,
+        notes: true,
+        createdAt: true,
+        updatedAt: true,
       },
       orderBy: { showDate: 'desc' },
     });
@@ -212,14 +221,23 @@ export const getShow = async (req: Request, res: Response) => {
     const { id } = req.params;
     const show = await prisma.show.findUnique({
       where: { id },
-      include: {
-        createdBy: {
-          select: {
-            id: true,
-            username: true,
-            email: true,
-          },
-        },
+      select: {
+        id: true,
+        showName: true,
+        showDate: true,
+        closingDate: true,
+        venue: true,
+        city: true,
+        state: true,
+        country: true,
+        showType: true,
+        status: true,
+        entryFee: true,
+        maxEntries: true,
+        currentEntries: true,
+        notes: true,
+        createdAt: true,
+        updatedAt: true,
       },
     });
 
