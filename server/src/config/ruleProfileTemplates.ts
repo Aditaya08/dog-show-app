@@ -1,0 +1,55 @@
+export const ruleProfileTemplates = [
+  {
+    id: 'madras-canine-club-2026',
+    authority: 'KCI',
+    scheduleTitle: 'Madras Canine Club 148th–150th All Breeds Championship Dog Shows (2026)',
+    scheduleReference: 'https://mail.madrascanineclub.org/schedule/schedule.pdf',
+    definition: {
+      schemaVersion: 1,
+      status: 'DRAFT',
+      sourceShowDates: [
+        { number: 148, date: '2026-01-31', pointing: 'NON_POINTED' },
+        { number: 149, date: '2026-02-01', pointing: 'POINTED' },
+        { number: 150, date: '2026-02-01', pointing: 'DOUBLE_POINTED' },
+      ],
+      classSchedule: {
+        ageReference: 'FIRST_DAY_OF_SHOW',
+        ageBoundaryConvention: 'UNCONFIRMED',
+        puppiesOnlyPuppyClass: true,
+        championsNormallyChampionClass: true,
+        classes: [
+          { name: 'Minor Puppy', maleCode: 'A', femaleCode: 'G', publishedAgeMonths: [4, 6] },
+          { name: 'Puppy', maleCode: 'B', femaleCode: 'H', publishedAgeMonths: [7, 12] },
+          { name: 'Junior', maleCode: 'C', femaleCode: 'I', publishedAgeMonths: [13, 18] },
+          { name: 'Intermediate', maleCode: 'D', femaleCode: 'J', publishedAgeMonths: [19, 36] },
+          { name: 'Bred in India', maleCode: 'E', femaleCode: 'K', evidence: 'BRED_AND_CONCEIVED_IN_INDIA' },
+          { name: 'Open', maleCode: 'F', femaleCode: 'L' },
+          { name: 'Champion', combinedCode: 'M', evidence: 'CHAMPION_AT_ENTRY' },
+        ],
+      },
+      championship: {
+        challengeCertificates: 4,
+        distinctJudges: 4,
+        fourthCertificateAfterAgeMonths: 12,
+        reserveCertificatesCount: false,
+        sameDayTwinShowKeepsEnteredClass: true,
+      },
+      advancement: {
+        groupCount: 11,
+        indigenousBreedsGroup: 11,
+        indigenousGroupFinalists: 2,
+        breedQualifier: ['BOB', 'RBOB'],
+        nonChampionAlsoRequires: 'CC',
+        bestInShowLineupSize: 21,
+        bestInShowPlacements: 8,
+      },
+      confirmationRequired: [
+        'Exact calendar day handling at the published age cutoffs',
+        'Handling overlapping classes and eligible choice of class',
+        'Acceptable evidence of breeding and conception in India and championship status',
+        'CC and RCC candidate rules and availability by pointing status',
+        'Puppy advancement and finalist quotas for groups other than Group 11',
+      ],
+    },
+  },
+];
