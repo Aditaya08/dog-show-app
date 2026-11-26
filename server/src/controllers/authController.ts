@@ -3,12 +3,13 @@ import * as jwt from 'jsonwebtoken';
 import { SignOptions } from 'jsonwebtoken';
 import bcrypt from 'bcrypt';
 import prisma from '../utils/prisma';
+import { getJwtSecret } from '../config/jwt';
 
 export const login = async (req: Request, res: Response) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body ?? {};
 
-    if (!email || !password) {
+    if (typeof email !== 'string' || !email.trim() || typeof password !== 'string' || !password) {
       return res.status(400).json({ error: 'Email and password are required' });
     }
 
@@ -32,7 +33,7 @@ export const login = async (req: Request, res: Response) => {
       data: { lastLogin: new Date() },
     });
 
-    const jwtSecret: string = process.env.JWT_SECRET || 'your-secret-key';
+    const jwtSecret = getJwtSecret();
     const options: SignOptions = {
       expiresIn: (process.env.JWT_EXPIRES_IN || '7d') as string & number,
     };
@@ -65,10 +66,17 @@ export const login = async (req: Request, res: Response) => {
 
 export const register = async (req: Request, res: Response) => {
   try {
-    const { username, email, password, role } = req.body;
+    const { username, email, password } = req.body ?? {};
 
-    if (!username || !email || !password) {
+    if (
+      typeof username !== 'string' || !username.trim() ||
+      typeof email !== 'string' || !email.trim() ||
+      typeof password !== 'string' || !password
+    ) {
       return res.status(400).json({ error: 'Username, email, and password are required' });
+    }
+    if (Buffer.byteLength(password, 'utf8') > 72) {
+      return res.status(400).json({ error: 'Password must be at most 72 bytes' });
     }
 
     // Check if user exists
@@ -93,11 +101,11 @@ export const register = async (req: Request, res: Response) => {
         username,
         email,
         password: hashedPassword,
-        role: (role as any) || 'USER',
+        role: 'USER',
       },
     });
 
-    const jwtSecret: string = process.env.JWT_SECRET || 'your-secret-key';
+    const jwtSecret = getJwtSecret();
     const options: SignOptions = {
       expiresIn: (process.env.JWT_EXPIRES_IN || '7d') as string & number,
     };

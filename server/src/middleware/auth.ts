@@ -1,5 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import * as jwt from 'jsonwebtoken';
+import { getJwtSecret } from '../config/jwt';
+import prisma from '../utils/prisma';
 
 interface JwtPayload {
   userId: string;
@@ -15,25 +17,36 @@ declare global {
   }
 }
 
-export const authenticate = (
+export const authenticate = async (
   req: Request,
   res: Response,
   next: NextFunction
 ) => {
+  const token = /^Bearer (\S+)$/i.exec(req.headers.authorization ?? '')?.[1];
+  if (!token) {
+    return res.status(401).json({ error: 'Authentication required' });
+  }
+  let decoded: string | jwt.JwtPayload;
   try {
-    const token = req.headers.authorization?.split(' ')[1];
-
-    if (!token) {
-      return res.status(401).json({ error: 'Authentication required' });
+    decoded = jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] });
+  } catch {
+    return res.status(401).json({ error: 'Invalid or expired token' });
+  }
+  if (typeof decoded !== 'object' || typeof decoded.userId !== 'string') {
+    return res.status(401).json({ error: 'Invalid or expired token' });
+  }
+  try {
+    const user = await prisma.user.findUnique({
+      where: { id: decoded.userId },
+      select: { id: true, username: true, role: true, isActive: true },
+    });
+    if (!user?.isActive) {
+      return res.status(401).json({ error: 'Invalid or expired token' });
     }
-
-    const jwtSecret = process.env.JWT_SECRET || 'your-secret-key';
-    const decoded = jwt.verify(token, jwtSecret) as JwtPayload;
-
-    req.user = decoded;
+    req.user = { userId: user.id, username: user.username, role: user.role };
     next();
   } catch (error) {
-    return res.status(401).json({ error: 'Invalid or expired token' });
+    next(error);
   }
 };
 
