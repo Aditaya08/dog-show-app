@@ -1,0 +1,29 @@
+{
+  "name": "dog-show",
+  "like": "neutral",
+  "mode": "both",
+  "settings": [
+    {
+      "thing": "accent",
+      "value": "#0E1D61",
+      "source": "dial"
+    },
+    {
+      "thing": "neutral",
+      "value": "#E8E0D2",
+      "source": "dial"
+    },
+    {
+      "thing": "warning",
+      "value": "#B89A5A",
+      "source": "dial"
+    },
+    {
+      "thing": "vibrancy",
+      "value": "30",
+      "source": "dial"
+    }
+  ],
+  "palette": "7ccda76d0f2904bce529c5ef9c7b09739fb90549bf28411f0f9eaec0629762c3",
+  "lifted": []
+}

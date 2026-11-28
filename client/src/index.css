@@ -1,10 +1,26 @@
-@tailwind base;
+/* Declare native layers before Astryx's stylesheets first name them. */
+@layer reset, tailwind-base, astryx-base, astryx-theme, app-base;
+
+/* Tailwind 3 removes its own base/components/utilities layer wrappers.
+   Keep Preflight below Astryx; components and utilities stay unlayered
+   so explicit app classes can still override component defaults. */
+@layer tailwind-base {
+  @tailwind base;
+}
 @tailwind components;
 @tailwind utilities;
 
-@layer base {
-  body {
-    @apply bg-gray-50 text-gray-900;
+@layer app-base {
+  :where(h1, h2, h3, h4, h5, h6) {
+    font-family: var(--font-family-heading);
+  }
+
+  :where(code, kbd, samp, .font-mono) {
+    font-family: var(--font-family-code);
+  }
+
+  :where(button, a, input, select, textarea):focus-visible {
+    @apply outline outline-2 outline-offset-2 outline-primary-600;
   }
 }
 
@@ -30,8 +46,18 @@
   }
 }
 
+@layer app-base {
+  :where(.astryx-app-shell) {
+    background-color: var(--color-background-body);
+    color: var(--color-text-primary);
+    font-family: var(--font-family-body);
+  }
 
+  :where(.astryx-app-shell-header) {
+    border-block-end: 2px solid var(--color-warning);
+  }
 
-
-
-
+  .astryx-app-shell > main > :first-child > nav {
+    @apply hidden;
+  }
+}
