@@ -1,14 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { registrationService, Registration } from '../services/registrationService';
-import { showService } from '../services/showService';
+import { registrationService, type Registration, type RegistrationStatus } from '../services/registrationService';
+import { showService, type Show } from '../services/showService';
 import { toast } from 'react-toastify';
 
 const Registrations: React.FC = () => {
   const [registrations, setRegistrations] = useState<Registration[]>([]);
-  const [shows, setShows] = useState<any[]>([]);
+  const [shows, setShows] = useState<Show[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterShow, setFilterShow] = useState('');
-  const [filterStatus, setFilterStatus] = useState('');
+  const [filterStatus, setFilterStatus] = useState<RegistrationStatus | ''>('');
 
   useEffect(() => {
     fetchData();
@@ -41,12 +41,13 @@ const Registrations: React.FC = () => {
             <option value="">All Shows</option>
             {shows.map((s) => <option key={s.id} value={s.id}>{s.show_name}</option>)}
           </select>
-          <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="input-field sm:w-auto">
+          <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value as RegistrationStatus | '')} className="input-field sm:w-auto">
             <option value="">All Status</option>
-            <option value="Draft">Draft</option>
-            <option value="Registered">Registered</option>
-            <option value="Approved">Approved</option>
-            <option value="Withdrawn">Withdrawn</option>
+            <option value="REGISTERED">Registered</option>
+            <option value="APPROVED">Approved</option>
+            <option value="CHECKED_IN">Checked in</option>
+            <option value="JUDGED">Judged</option>
+            <option value="WITHDRAWN">Withdrawn</option>
           </select>
         </div>
         <div className="overflow-x-auto">
@@ -62,12 +63,12 @@ const Registrations: React.FC = () => {
             <tbody className="bg-white divide-y divide-gray-200">
               {registrations.map((reg) => (
                 <tr key={reg.id} className="hover:bg-gray-50">
-                  <td className="px-6 py-4 whitespace-nowrap font-medium">{reg.exhibit_number}</td>
-                  <td className="px-6 py-4 whitespace-nowrap">{reg.dog?.dog_name}</td>
-                  <td className="px-6 py-4 whitespace-nowrap">{reg.show?.show_name}</td>
-                  <td className="px-6 py-4 whitespace-nowrap">Group {reg.breed_group || '-'}</td>
-                  <td className="px-6 py-4 whitespace-nowrap">{reg.age_class || '-'}</td>
-                  <td className="px-6 py-4 whitespace-nowrap"><span className={`px-2 py-1 rounded-full text-xs ${reg.status === 'Approved' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>{reg.status}</span></td>
+                  <td className="px-6 py-4 whitespace-nowrap font-medium">{reg.exhibitNumber}</td>
+                  <td className="px-6 py-4 whitespace-nowrap">{reg.dog.dogName}</td>
+                  <td className="px-6 py-4 whitespace-nowrap">{shows.find((show) => show.id === reg.showId)?.show_name ?? 'Unknown show'}</td>
+                  <td className="px-6 py-4 whitespace-nowrap">Group {reg.breedGroup || '-'}</td>
+                  <td className="px-6 py-4 whitespace-nowrap">{reg.ageClass || '-'}</td>
+                  <td className="px-6 py-4 whitespace-nowrap"><span className={`px-2 py-1 rounded-full text-xs ${reg.status === 'APPROVED' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}`}>{reg.status.replace(/_/g, ' ')}</span></td>
                 </tr>
               ))}
             </tbody>

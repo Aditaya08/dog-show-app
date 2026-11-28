@@ -4,12 +4,11 @@ import { registrationService } from '../services/registrationService';
 interface AwardCellProps {
   breedName: string;
   showId: string;
-  awardType: 'BOB' | 'RBOB' | 'CC' | 'RCC';
   value: any;
   onChange: (value: any) => void;
 }
 
-export default function AwardCell({ breedName, showId, awardType, value, onChange }: AwardCellProps) {
+export default function AwardCell({ breedName, showId, value, onChange }: AwardCellProps) {
   const [state, setState] = useState<'empty' | 'editing' | 'filled' | 'error' | 'loading'>('empty');
   const [inputValue, setInputValue] = useState('');
   const [suggestions, setSuggestions] = useState<any[]>([]);

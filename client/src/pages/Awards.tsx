@@ -1,18 +1,20 @@
 import React, { useState, useEffect } from 'react';
-import { awardService, Award, CreateAwardInput } from '../services/awardService';
-import { showService } from '../services/showService';
+import { awardService, type Award, type AwardType, type CreateAwardInput } from '../services/awardService';
+import { showService, type Show } from '../services/showService';
+import { registrationService, type Registration } from '../services/registrationService';
 import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthContext';
 
 const Awards: React.FC = () => {
   const { user } = useAuth();
   const [awards, setAwards] = useState<Award[]>([]);
-  const [shows, setShows] = useState<any[]>([]);
+  const [shows, setShows] = useState<Show[]>([]);
+  const [registrations, setRegistrations] = useState<Registration[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [filterShow, setFilterShow] = useState('');
-  const [formData, setFormData] = useState<CreateAwardInput>({
-    show_id: '', award_type: 'BOB', exhibitNumber: '', judged_by: '', ring_number: '', notes: '',
+  const [formData, setFormData] = useState<Omit<CreateAwardInput, 'registrationId'> & { registrationId: string }>({
+    showId: '', registrationId: '', awardType: 'BOB', judgeName: '',
   });
   const isAdmin = user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN';
 
@@ -23,12 +25,14 @@ const Awards: React.FC = () => {
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [awardsData, showsData] = await Promise.all([
+      const [awardsData, showsData, registrationData] = await Promise.all([
         awardService.getAll({ showId: filterShow || undefined }),
         showService.getAll(),
+        registrationService.getAll(),
       ]);
       setAwards(awardsData);
       setShows(showsData);
+      setRegistrations(registrationData);
     } catch (error) {
       toast.error('Failed to fetch awards');
     } finally {
@@ -61,7 +65,7 @@ const Awards: React.FC = () => {
   };
 
   const resetForm = () => {
-    setFormData({ show_id: '', award_type: 'BOB', exhibitNumber: '', judged_by: '', ring_number: '', notes: '' });
+    setFormData({ showId: '', registrationId: '', awardType: 'BOB', judgeName: '' });
   };
 
   if (loading) return <div className="text-center py-12"><div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 mx-auto"></div></div>;
@@ -83,13 +87,13 @@ const Awards: React.FC = () => {
           {awards.map((award) => (
             <div key={award.id} className="border rounded-lg p-4 hover:shadow-lg transition-shadow">
               <div className="flex justify-between items-start mb-2">
-                <h3 className="font-bold text-lg text-gold-600">{award.award_type}</h3>
+                <h3 className="font-bold text-lg text-gold-600">{award.awardType}</h3>
                 {isAdmin && <button onClick={() => handleDelete(award.id)} className="text-red-600 text-sm">Delete</button>}
               </div>
-              <p className="font-semibold">{award.dog?.dog_name}</p>
-              <p className="text-sm text-gray-600">Exhibit: {award.registration?.exhibit_number}</p>
-              <p className="text-sm text-gray-600">Judge: {award.judged_by || 'N/A'}</p>
-              <p className="text-sm text-gray-500 mt-2">{award.show?.show_name}</p>
+              <p className="font-semibold">{award.registration.dog.dogName}</p>
+              <p className="text-sm text-gray-600">Exhibit: {award.registration.exhibitNumber}</p>
+              <p className="text-sm text-gray-600">Judge: {award.judgeName || 'N/A'}</p>
+              <p className="text-sm text-gray-500 mt-2">{shows.find((show) => show.id === award.showId)?.show_name ?? 'Unknown show'}</p>
             </div>
           ))}
         </div>
@@ -100,14 +104,19 @@ const Awards: React.FC = () => {
             <h2 className="text-2xl font-bold mb-4">Create Award</h2>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div><label className="block text-sm font-medium mb-1">Show *</label>
-                <select required value={formData.show_id} onChange={(e) => setFormData({ ...formData, show_id: e.target.value })} className="input-field">
+                <select required value={formData.showId} onChange={(e) => setFormData({ ...formData, showId: e.target.value, registrationId: '' })} className="input-field">
                   <option value="">Select Show</option>
                   {shows.map((s) => <option key={s.id} value={s.id}>{s.show_name}</option>)}
                 </select></div>
-              <div><label className="block text-sm font-medium mb-1">Exhibit Number *</label>
-                <input type="text" required value={formData.exhibitNumber} onChange={(e) => setFormData({ ...formData, exhibitNumber: e.target.value })} className="input-field" /></div>
+              <div><label className="block text-sm font-medium mb-1">Exhibit *</label>
+                <select required disabled={!formData.showId} value={formData.registrationId} onChange={(e) => setFormData({ ...formData, registrationId: e.target.value })} className="input-field">
+                  <option value="">Select exhibit</option>
+                  {registrations.filter((registration) => registration.showId === formData.showId).map((registration) => (
+                    <option key={registration.id} value={registration.id}>{registration.exhibitNumber} · {registration.dog.dogName}</option>
+                  ))}
+                </select></div>
               <div><label className="block text-sm font-medium mb-1">Award Type *</label>
-                <select required value={formData.award_type} onChange={(e) => setFormData({ ...formData, award_type: e.target.value as any })} className="input-field">
+                <select required value={formData.awardType} onChange={(e) => setFormData({ ...formData, awardType: e.target.value as AwardType })} className="input-field">
                   <option value="BOB">BOB</option>
                   <option value="RBOB">RBOB</option>
                   <option value="CC">CC</option>
@@ -121,7 +130,7 @@ const Awards: React.FC = () => {
                   <option value="RBIS">RBIS</option>
                 </select></div>
               <div><label className="block text-sm font-medium mb-1">Judge</label>
-                <input type="text" value={formData.judged_by} onChange={(e) => setFormData({ ...formData, judged_by: e.target.value })} className="input-field" /></div>
+                <input type="text" value={formData.judgeName ?? ''} onChange={(e) => setFormData({ ...formData, judgeName: e.target.value })} className="input-field" /></div>
               <div className="flex justify-end space-x-3 pt-4">
                 <button type="button" onClick={() => setShowModal(false)} className="btn-secondary">Cancel</button>
                 <button type="submit" className="btn-primary">Create</button>

@@ -1,146 +1,143 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { useState, useEffect } from 'react';
-import { showService } from '../services/showService';
+import { Button, Grid, GridSpan, Heading, HStack, Section, Text, VStack } from '@astryxdesign/core';
+import HomeEntrance from '../components/HomeEntrance';
+import { showService, type ShowResponse, type ShowStatus } from '../services/showService';
 
-export default function DashboardPage() {
-  const [shows, setShows] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [stats, setStats] = useState({
-    totalShows: 0,
-    upcomingShows: 0,
-    openShows: 0,
-    totalEntries: 0,
-  });
-
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  const loadData = async () => {
-    try {
-      const showsData = await showService.getAllShows();
-      setShows(showsData);
-      
-      setStats({
-        totalShows: showsData.length,
-        upcomingShows: showsData.filter((s: any) => s.status === 'UPCOMING').length,
-        openShows: showsData.filter((s: any) => s.status === 'OPEN_FOR_ENTRIES').length,
-        totalEntries: showsData.reduce((sum: number, s: any) => sum + (s.currentEntries || 0), 0),
-      });
-    } catch (err) {
-      console.error('Error loading shows:', err);
-    } finally {
-      setLoading(false);
-    }
+function statusLabel(status: ShowStatus) {
+  const labels: Record<ShowStatus, string> = {
+    UPCOMING: 'Upcoming',
+    OPEN_FOR_ENTRIES: 'Open for entries',
+    ONGOING: 'Ongoing',
+    COMPLETED: 'Completed',
   };
-
-  const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    window.location.href = '/login';
-  };
-
-  const user = JSON.parse(localStorage.getItem('user') || '{}');
-
-  return (
-    <div className="min-h-screen bg-gray-50">
-      <nav className="bg-white shadow-sm border-b">
-        <div className="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
-          <h1 className="text-xl font-bold text-gray-900">🏆 Dog Show Manager</h1>
-          <div className="flex items-center gap-4">
-            <button className="text-gray-600 hover:text-gray-900">🔔</button>
-            <button 
-              onClick={handleLogout}
-              className="text-gray-600 hover:text-gray-900"
-            >
-              👤 {user.firstName || 'Admin'}
-            </button>
-          </div>
-        </div>
-      </nav>
-      
-      <div className="max-w-7xl mx-auto px-4 py-8">
-        <h2 className="text-2xl font-bold text-gray-900 mb-6">Dashboard</h2>
-        
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
-          <div className="bg-white rounded-lg shadow p-6">
-            <div className="text-sm text-gray-600 mb-1">Total Shows</div>
-            <div className="text-3xl font-bold text-gray-900">{stats.totalShows}</div>
-            <div className="text-sm text-green-600 mt-1">All time</div>
-          </div>
-          
-          <div className="bg-white rounded-lg shadow p-6">
-            <div className="text-sm text-gray-600 mb-1">Upcoming Shows</div>
-            <div className="text-3xl font-bold text-gray-900">{stats.upcomingShows}</div>
-            <div className="text-sm text-blue-600 mt-1">Scheduled</div>
-          </div>
-          
-          <div className="bg-white rounded-lg shadow p-6">
-            <div className="text-sm text-gray-600 mb-1">Open for Entries</div>
-            <div className="text-3xl font-bold text-gray-900">{stats.openShows}</div>
-            <div className="text-sm text-green-600 mt-1">Accepting entries</div>
-          </div>
-          
-          <div className="bg-white rounded-lg shadow p-6">
-            <div className="text-sm text-gray-600 mb-1">Total Entries</div>
-            <div className="text-3xl font-bold text-gray-900">{stats.totalEntries}</div>
-            <div className="text-sm text-gray-600 mt-1">All shows</div>
-          </div>
-        </div>
-        
-        {/* Shows List */}
-        <div className="bg-white rounded-lg shadow">
-          <div className="px-6 py-4 border-b flex justify-between items-center">
-            <h3 className="text-lg font-semibold">Upcoming Shows</h3>
-            <Link
-              to="/shows/new"
-              className="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition-colors"
-            >
-              + Create New Show
-            </Link>
-          </div>
-          
-          {loading ? (
-            <div className="px-6 py-8 text-center text-gray-600">Loading...</div>
-          ) : shows.length === 0 ? (
-            <div className="px-6 py-8 text-center text-gray-600">
-              No shows found. Create your first show!
-            </div>
-          ) : (
-            <div className="divide-y">
-              {shows.map(show => (
-                <Link
-                  key={show.id}
-                  to={`/show/${show.id}`}
-                  className="block px-6 py-4 hover:bg-gray-50 transition-colors"
-                >
-                  <div className="flex justify-between items-center">
-                    <div>
-                      <h4 className="font-semibold text-gray-900">{show.showName}</h4>
-                      <p className="text-sm text-gray-600">
-                        📅 {new Date(show.showDate).toLocaleDateString()} | 📍 {show.venue}, {show.city}
-                      </p>
-                    </div>
-                    <span className={`px-3 py-1 rounded-full text-sm ${
-                      show.status === 'OPEN_FOR_ENTRIES' 
-                        ? 'bg-green-100 text-green-800'
-                        : show.status === 'ONGOING'
-                        ? 'bg-blue-100 text-blue-800'
-                        : show.status === 'COMPLETED'
-                        ? 'bg-gray-100 text-gray-800'
-                        : 'bg-yellow-100 text-yellow-800'
-                    }`}>
-                      {show.status.replace('_', ' ')}
-                    </span>
-                  </div>
-                </Link>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
+  return labels[status];
 }
 
+function formatShowDate(value: string) {
+  const dateOnly = value.match(/^(\d{4}-\d{2}-\d{2})(?:T00:00:00(?:\.000)?(?:Z|\+00:00))?$/);
+  const date = dateOnly ? new Date(`${dateOnly[1]}T00:00:00`) : new Date(value);
+  return new Intl.DateTimeFormat(undefined, { day: '2-digit', month: 'short', year: 'numeric' }).format(date);
+}
+
+export default function DashboardPage() {
+  const [shows, setShows] = useState<ShowResponse[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    let isCurrent = true;
+
+    const loadShows = async () => {
+      setLoading(true);
+      setLoadError(false);
+      try {
+        const data = await showService.getAllShows();
+        if (isCurrent) setShows(data);
+      } catch (error) {
+        console.error('Error loading shows:', error);
+        if (isCurrent) setLoadError(true);
+      } finally {
+        if (isCurrent) setLoading(false);
+      }
+    };
+
+    void loadShows();
+    return () => { isCurrent = false; };
+  }, [refreshKey]);
+
+  return (
+    <section className="min-h-screen px-4 pb-12 pt-4 sm:px-8 sm:pt-6 lg:px-12">
+      <section className="mx-auto w-full max-w-7xl pt-4 sm:pt-8">
+        <header className="mb-8 grid items-center gap-6 lg:grid-cols-2 lg:gap-10">
+          <VStack gap={3} className="max-w-2xl">
+            <Heading level={1} className="text-4xl sm:text-5xl">Show calendar</Heading>
+            <Text type="large" color="secondary">
+              Browse shows and entry counts.
+            </Text>
+          </VStack>
+          <HomeEntrance />
+        </header>
+
+        <section aria-labelledby="shows-heading">
+          <header className="mb-4 flex flex-wrap items-end justify-between gap-3 border-b border-[var(--color-border-emphasized)] pb-4">
+            <Heading id="shows-heading" level={2} className="text-2xl">Shows</Heading>
+            {!loading && !loadError && (
+              <Text type="supporting" color="secondary">{shows.length} {shows.length === 1 ? 'show' : 'shows'}</Text>
+            )}
+          </header>
+
+          {loading ? (
+            <Section variant="transparent" paddingInline={0} paddingBlock={6} role="status">
+              <Text type="body" color="secondary">Loading show calendar…</Text>
+            </Section>
+          ) : loadError ? (
+            <Section variant="transparent" paddingInline={0} paddingBlock={6} role="alert">
+              <HStack gap={4} wrap="wrap" vAlign="center" hAlign="between">
+                <Text type="body">Could not load the show calendar.</Text>
+                <Button label="Retry" variant="secondary" onClick={() => setRefreshKey(key => key + 1)} />
+              </HStack>
+            </Section>
+          ) : shows.length === 0 ? (
+            <Section variant="transparent" paddingInline={0} paddingBlock={6}>
+              <VStack gap={2}>
+                <Heading level={3}>No shows yet</Heading>
+                <Text type="body" color="secondary">Added shows will appear here.</Text>
+              </VStack>
+            </Section>
+          ) : (
+            <>
+              {/* At lg, shared 12-track grids align columns; below lg, full-width
+                  date/show rows precede two equal metadata columns. */}
+              <Grid columns={12} columnGap={2} className="hidden py-3 lg:grid" aria-hidden="true">
+                <GridSpan className="col-span-2"><Text type="label" color="secondary">Date</Text></GridSpan>
+                <GridSpan className="col-span-5"><Text type="label" color="secondary">Show / venue</Text></GridSpan>
+                <GridSpan className="col-span-3"><Text type="label" color="secondary">Status</Text></GridSpan>
+                <GridSpan className="col-span-2 text-end"><Text type="label" color="secondary">Entries</Text></GridSpan>
+              </Grid>
+              <ul className="m-0 list-none divide-y divide-[var(--color-border-emphasized)] p-0">
+                {shows.map(show => (
+                  <li key={show.id}>
+                    <Link
+                      to={`/show/${show.id}`}
+                      className="group block py-4 outline-none transition-colors hover:bg-[var(--color-background-surface)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current"
+                    >
+                      <Grid columns={12} columnGap={2} rowGap={3} align="start">
+                        <GridSpan className="col-span-12 min-w-0 lg:col-span-2">
+                          <time dateTime={show.showDate} className="font-mono text-sm tabular-nums">
+                            {formatShowDate(show.showDate)}
+                          </time>
+                        </GridSpan>
+                        <GridSpan className="col-span-12 min-w-0 lg:col-span-5">
+                          <VStack gap={1}>
+                            <Heading level={3} className="break-words text-lg group-hover:underline">{show.showName}</Heading>
+                            <Text type="supporting" color="secondary" className="block break-words">
+                              {[show.venue, show.city].filter(Boolean).join(' · ') || 'Venue not provided'}
+                            </Text>
+                          </VStack>
+                        </GridSpan>
+                        <GridSpan className="col-span-6 min-w-0 lg:col-span-3">
+                          <VStack gap={1}>
+                            <Text type="label" color="secondary" className="lg:sr-only">Status</Text>
+                            <Text textWrap="wrap">{statusLabel(show.status)}</Text>
+                          </VStack>
+                        </GridSpan>
+                        <GridSpan className="col-span-6 min-w-0 text-end lg:col-span-2">
+                          <VStack gap={1} hAlign="end">
+                            <Text type="label" color="secondary" className="lg:sr-only">Entries</Text>
+                            <Text type="code" color="secondary" hasTabularNumbers>{show.currentEntries}</Text>
+                          </VStack>
+                        </GridSpan>
+                      </Grid>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </section>
+      </section>
+    </section>
+  );
+}

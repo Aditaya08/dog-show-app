@@ -1,254 +1,226 @@
-import { useState, useEffect } from 'react';
-import { useParams, Link } from 'react-router-dom';
-import AwardCell from '../components/AwardCell';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { Button } from '@astryxdesign/core/Button';
+import { Heading } from '@astryxdesign/core/Heading';
+import { Text } from '@astryxdesign/core/Text';
+import { useAuth } from '../context/AuthContext';
 import { awardService } from '../services/awardService';
-import { breedService } from '../services/breedService';
-import { registrationService } from '../services/registrationService';
 import { showService } from '../services/showService';
+import AwardEntry from './judging/AwardEntry';
+
+export type AwardType = 'BOB' | 'RBOB' | 'CC' | 'RCC';
+
+export interface ExhibitRecord {
+  registrationId: string;
+  exhibitNumber: string;
+  dogName: string;
+  ownerName?: string | null;
+  breedName?: string;
+  ageClass?: string;
+  awardId?: string;
+}
+
+interface BreedRow {
+  type: 'breed';
+  breedName: string;
+  groupNumber: number;
+  groupName?: string;
+  entryCount: number;
+  awards?: Partial<Record<AwardType, ExhibitRecord | null>>;
+}
+
+interface GridGroup {
+  type: 'group';
+  groupNumber: number;
+  groupName?: string;
+}
+
+type GridRow = BreedRow | GridGroup | { type: 'separator' };
+
+interface ShowRecord {
+  showName?: string;
+  show_name?: string;
+  showDate?: string;
+  show_date?: string;
+  venue?: string;
+  city?: string;
+}
+
+const AWARD_FIELDS: Array<{ type: AwardType; label: string }> = [
+  { type: 'BOB', label: 'Best of Breed' },
+  { type: 'RBOB', label: 'Reserve Best of Breed' },
+  { type: 'CC', label: 'CC' },
+  { type: 'RCC', label: 'RCC' },
+];
+
+function errorMessage(error: unknown) {
+  const response = (error as { response?: { status?: number; data?: { error?: string; message?: string } } })?.response;
+  if (response?.status === 403) return 'Award writes are restricted by the API to Admin and Super Admin roles.';
+  return response?.data?.message || response?.data?.error || 'The request could not be completed. Try again.';
+}
+
+function formatShowDate(value?: string) {
+  if (!value) return null;
+  const dateOnly = value.match(/^(\d{4}-\d{2}-\d{2})(?:T00:00:00(?:\.000)?(?:Z|\+00:00))?$/);
+  const parsed = new Date(dateOnly ? `${dateOnly[1]}T00:00:00` : value);
+  return Number.isNaN(parsed.getTime()) ? null : new Intl.DateTimeFormat(undefined, { dateStyle: 'long' }).format(parsed);
+}
 
 export default function AwardJudgingPage() {
   const { showId } = useParams<{ showId: string }>();
-  const [gridData, setGridData] = useState<any[]>([]);
+  // A route change must discard the previous show's records before rendering.
+  return <AwardJudgingWorkspace key={showId || ''} showId={showId} />;
+}
+
+function AwardJudgingWorkspace({ showId }: { showId?: string }) {
+  const { user } = useAuth();
+  const canRecord = user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN';
+  const [show, setShow] = useState<ShowRecord | null>(null);
+  const [gridData, setGridData] = useState<GridRow[]>([]);
   const [filterGroup, setFilterGroup] = useState('all');
   const [loading, setLoading] = useState(true);
-  const [show, setShow] = useState<any>(null);
+  const [pageError, setPageError] = useState('');
+  const [notice, setNotice] = useState('');
+  const mounted = useRef(false);
+  const requestId = useRef(0);
 
-  useEffect(() => {
-    if (showId) {
-      loadGridData();
+  const loadGridData = useCallback(async () => {
+    if (!mounted.current) return;
+    const request = ++requestId.current;
+    const isCurrent = () => mounted.current && requestId.current === request;
+    setShow(null);
+    setGridData([]);
+    setNotice('');
+    setFilterGroup('all');
+    if (!showId) {
+      setPageError('A show must be selected before judging can be opened.');
+      setLoading(false);
+      return;
+    }
+    setLoading(true);
+    setPageError('');
+    try {
+      const [showData, rows] = await Promise.all([
+        showService.getShowById(showId),
+        awardService.getAwardGridData(showId),
+      ]);
+      if (!isCurrent()) return;
+      setShow(showData as ShowRecord);
+      setGridData((rows || []) as GridRow[]);
+    } catch (error) {
+      if (isCurrent()) setPageError(errorMessage(error));
+    } finally {
+      if (isCurrent()) setLoading(false);
     }
   }, [showId]);
 
-  const loadGridData = async () => {
-    try {
-      const [showData, gridDataResponse] = await Promise.all([
-        showService.getShowById(showId!),
-        awardService.getAwardGridData(showId!),
-      ]);
+  useEffect(() => {
+    mounted.current = true;
+    void loadGridData();
+    return () => {
+      mounted.current = false;
+      requestId.current += 1;
+    };
+  }, [loadGridData]);
 
-      setShow(showData);
-      setGridData(gridDataResponse);
-    } catch (err) {
-      console.error('Error loading grid data:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleAwardChange = async (rowIdx: number, awardType: 'BOB' | 'RBOB' | 'CC' | 'RCC', value: any) => {
-    const updatedData = [...gridData];
-    const row = updatedData[rowIdx];
-
-    if (row.type === 'breed' && value) {
-      // Update the award in the row data
-      if (!row.awards) row.awards = {};
-      row.awards[awardType] = value;
-
-      // Save to backend
-      try {
-        await awardService.createAward(showId!, {
-          registrationId: value.registrationId || value.id,
-          awardType: awardType,
-          judgeName: '',
-          ringNumber: null,
-          notes: '',
-        });
-
-        setGridData(updatedData);
-      } catch (err) {
-        console.error('Error saving award:', err);
-        alert('Error saving award');
+  const breedRows = useMemo(() => gridData.filter((row): row is BreedRow => row.type === 'breed'), [gridData]);
+  const groups = useMemo(() => {
+    const grouped = new Map<number, { number: number; name?: string; breeds: BreedRow[] }>();
+    gridData.forEach((row) => {
+      if (row.type === 'group') {
+        const existing = grouped.get(row.groupNumber);
+        grouped.set(row.groupNumber, { number: row.groupNumber, name: row.groupName || existing?.name, breeds: existing?.breeds || [] });
+      } else if (row.type === 'breed') {
+        const group = grouped.get(row.groupNumber) || { number: row.groupNumber, name: row.groupName, breeds: [] };
+        group.breeds.push(row);
+        grouped.set(row.groupNumber, group);
       }
-    } else if (row.type === 'breed' && !value) {
-      // Clear award
-      if (row.awards) {
-        row.awards[awardType] = null;
-        setGridData(updatedData);
-        
-        // Delete award from backend if it exists
-        if (value && value.awardId) {
-          try {
-            await awardService.deleteAward(value.awardId);
-          } catch (err) {
-            console.error('Error deleting award:', err);
-          }
-        }
-      }
-    }
+    });
+    return Array.from(grouped.values()).sort((a, b) => a.number - b.number);
+  }, [gridData]);
+  const visibleGroups = groups.filter((group) => filterGroup === 'all' || String(group.number) === filterGroup);
+  const displayedRequest = requestId.current;
+  const isDisplayedRequest = () => mounted.current && requestId.current === displayedRequest && !loading && !pageError;
+  const recordAward = async (breed: BreedRow, type: AwardType, exhibit: ExhibitRecord) => {
+    if (!showId || !canRecord) throw new Error('This account cannot record awards.');
+    if (!isDisplayedRequest()) return;
+    setNotice('');
+    const saved = await awardService.createAward(showId, { registrationId: exhibit.registrationId, awardType: type });
+    if (!isDisplayedRequest()) return;
+    setGridData((rows) => rows.map((row) => row.type === 'breed' && row.groupNumber === breed.groupNumber && row.breedName === breed.breedName
+      ? { ...row, awards: { ...row.awards, [type]: { ...exhibit, awardId: saved.id } } }
+      : row));
+    setNotice(`${type} recorded for exhibit ${exhibit.exhibitNumber}.`);
   };
 
-  const handleSaveAll = async () => {
-    // All awards are saved automatically when changed
-    alert('All awards saved!');
+  const removeAward = async (breed: BreedRow, type: AwardType, award: ExhibitRecord) => {
+    if (!canRecord || !award.awardId) return;
+    if (!isDisplayedRequest()) return;
+    setNotice('');
+    await awardService.deleteAward(award.awardId);
+    if (!isDisplayedRequest()) return;
+    setGridData((rows) => rows.map((row) => row.type === 'breed' && row.groupNumber === breed.groupNumber && row.breedName === breed.breedName
+      ? { ...row, awards: { ...row.awards, [type]: null } }
+      : row));
+    setNotice(`${type} decision removed for ${breed.breedName}.`);
   };
 
-  const filteredData = filterGroup === 'all' 
-    ? gridData 
-    : gridData.filter(row => {
-        if (row.type === 'group') return row.groupNumber == filterGroup;
-        if (row.type === 'breed') return row.groupNumber == filterGroup;
-        return true;
-      });
-
-  const judgedCount = gridData.filter(row => 
-    row.type === 'breed' && row.awards && 
-    (row.awards.BOB || row.awards.RBOB || row.awards.CC || row.awards.RCC)
-  ).length;
-  
-  const totalBreeds = gridData.filter(row => row.type === 'breed').length;
-
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-gray-600">Loading...</div>
-      </div>
-    );
-  }
+  const title = show?.showName || show?.show_name || 'Judging ledger';
+  const date = formatShowDate(show?.showDate || show?.show_date);
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <nav className="bg-white shadow-sm border-b px-4 py-4">
-        <Link to={`/show/${showId}`} className="text-blue-600 hover:text-blue-700">
-          ← Back to Show
-        </Link>
-        <h1 className="text-xl font-bold mt-2">{show?.showName || 'Award Judging'}</h1>
-      </nav>
+    <section aria-label="Award judging workspace" className="mx-auto w-full max-w-screen-2xl px-4 py-6 text-[var(--color-text-primary)] sm:px-6 sm:py-8 lg:px-10">
+      <header className="mb-8 border-b border-[var(--color-border)] pb-6">
+        <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-[var(--color-text-secondary)]">Competition record</p>
+        <section className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+          <section className="min-w-0">
+            <Heading level={1} className="text-3xl leading-tight text-[var(--color-text-accent)] sm:text-4xl">Judging ledger</Heading>
+            <Text as="p">Human decisions, recorded exhibit by exhibit.</Text>
+            <ul className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-sm text-[var(--color-text-secondary)]">
+              <li><strong className="font-medium text-[var(--color-text-primary)]">{title}</strong></li>
+              {date && <li><time dateTime={show?.showDate || show?.show_date}>{date}</time></li>}
+              {show?.venue && <li>{show.venue}{show.city ? `, ${show.city}` : ''}</li>}
+            </ul>
+          </section>
+          {showId && <Link to={`/show/${showId}`} className="inline-flex min-h-11 w-fit items-center rounded-lg px-3 text-sm font-semibold text-[var(--color-text-accent)] underline-offset-4 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]">Back to show overview</Link>}
+        </section>
+      </header>
 
-      <div className="px-4 py-4">
-        <div className="bg-white rounded-lg shadow-sm border mb-4 p-4">
-          <div className="flex gap-3 items-center flex-wrap">
-            <button
-              onClick={handleSaveAll}
-              className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-            >
-              💾 Save All
-            </button>
-            <button className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200">
-              🖨️ Print Certificates
-            </button>
-            <button className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200">
-              📤 Export Results
-            </button>
+      <section aria-label="Supported awards" className="mb-6 border-l-4 border-[var(--color-warning)] bg-[var(--color-background-surface)] px-4 py-3 sm:px-5">
+        <p className="text-sm leading-relaxed text-[var(--color-text-secondary)]"><strong className="font-semibold text-[var(--color-text-accent)]">This view exposes four award fields:</strong> BOB, RBOB, CC, and RCC. Later-stage placements and official class eligibility are not configured here. Exhibit lookup confirms show and breed; the judge chooses the recipient.</p>
+      </section>
 
-            <div className="ml-auto">
-              <select
-                value={filterGroup}
-                onChange={(e) => setFilterGroup(e.target.value)}
-                className="px-4 py-2 border rounded-lg"
-              >
-                <option value="all">All Groups</option>
-                {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(g => (
-                  <option key={g} value={g}>Group {g}</option>
-                ))}
-              </select>
-            </div>
-          </div>
+      {!canRecord && <section role="status" className="mb-6 rounded-lg border border-[var(--color-border)] bg-[var(--color-background-surface)] p-4"><Heading level={2} className="text-base">Read-only judging access</Heading><Text as="p">The current API allows award writes only for Admin and Super Admin roles. Existing decisions remain visible to this account.</Text></section>}
 
-          <div className="mt-4">
-            <div className="w-full bg-gray-200 rounded-full h-2">
-              <div
-                className="bg-blue-600 h-2 rounded-full"
-                style={{ width: `${totalBreeds > 0 ? (judgedCount / totalBreeds) * 100 : 0}%` }}
-              ></div>
-            </div>
-            <p className="text-sm text-gray-600 mt-1">
-              {judgedCount}/{totalBreeds} breeds judged ({totalBreeds > 0 ? Math.round((judgedCount / totalBreeds) * 100) : 0}%)
-            </p>
-          </div>
-        </div>
+      <section aria-labelledby="breed-records-heading">
+        <header className="mb-4 flex flex-col gap-4 border-b border-[var(--color-border)] pb-4 sm:flex-row sm:items-end sm:justify-between">
+          <section><Heading level={2} id="breed-records-heading" className="text-xl text-[var(--color-text-accent)]">Breed records</Heading><Text as="p">Search an exhibit within its breed, validate it, then record the judge’s decision.</Text></section>
+          <label className="flex w-full flex-col gap-1 text-sm font-medium sm:w-56">Show group
+            <select value={filterGroup} onChange={(event) => setFilterGroup(event.target.value)} className="min-h-11 rounded-lg border border-[var(--color-border)] bg-[var(--color-background-surface)] px-3 text-[var(--color-text-primary)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-accent)]">
+              <option value="all">All groups</option>{groups.map((group) => <option key={group.number} value={group.number}>Group {group.number}{group.name ? ` · ${group.name}` : ''}</option>)}
+            </select>
+          </label>
+        </header>
 
-        <div className="bg-white rounded-lg shadow-sm border overflow-x-auto">
-          <table className="w-full border-collapse">
-            <thead>
-              <tr className="bg-blue-900 text-white">
-                <th className="px-4 py-3 text-left font-semibold border-r border-blue-800 min-w-[200px]">
-                  GROUP & BREED
-                </th>
-                <th className="px-4 py-3 text-center font-semibold border-r border-blue-800 min-w-[220px]">
-                  BOB<br/><span className="text-xs font-normal">(Best of Breed)</span>
-                </th>
-                <th className="px-4 py-3 text-center font-semibold border-r border-blue-800 min-w-[220px]">
-                  RBOB<br/><span className="text-xs font-normal">(Reserve BOB)</span>
-                </th>
-                <th className="px-4 py-3 text-center font-semibold border-r border-blue-800 min-w-[220px]">
-                  CC<br/><span className="text-xs font-normal">(Challenge Cert.)</span>
-                </th>
-                <th className="px-4 py-3 text-center font-semibold min-w-[220px]">
-                  RCC<br/><span className="text-xs font-normal">(Reserve CC)</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredData.map((row, idx) => {
-                if (row.type === 'group') {
-                  return (
-                    <tr key={`group-${idx}`} className="bg-gradient-to-r from-blue-700 to-blue-600">
-                      <td colSpan={5} className="px-4 py-3 text-white font-bold text-lg">
-                        GROUP {row.groupNumber} - {row.groupName.toUpperCase()}
-                      </td>
-                    </tr>
-                  );
-                } else if (row.type === 'separator') {
-                  return (
-                    <tr key={`sep-${idx}`} className="h-4 bg-gray-100">
-                      <td colSpan={5}></td>
-                    </tr>
-                  );
-                } else if (row.type === 'breed') {
-                  return (
-                    <tr key={`breed-${idx}`} className="border-b hover:bg-gray-50">
-                      <td className="px-4 py-3 bg-gray-50 font-semibold border-r">
-                        <div>{row.breedName}</div>
-                        <div className="text-xs text-gray-600 mt-1">
-                          {row.entryCount} entries
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 border-r">
-                        <AwardCell
-                          breedName={row.breedName}
-                          showId={showId!}
-                          awardType="BOB"
-                          value={row.awards?.BOB || null}
-                          onChange={(val) => handleAwardChange(idx, 'BOB', val)}
-                        />
-                      </td>
-                      <td className="px-4 py-3 border-r">
-                        <AwardCell
-                          breedName={row.breedName}
-                          showId={showId!}
-                          awardType="RBOB"
-                          value={row.awards?.RBOB || null}
-                          onChange={(val) => handleAwardChange(idx, 'RBOB', val)}
-                        />
-                      </td>
-                      <td className="px-4 py-3 border-r">
-                        <AwardCell
-                          breedName={row.breedName}
-                          showId={showId!}
-                          awardType="CC"
-                          value={row.awards?.CC || null}
-                          onChange={(val) => handleAwardChange(idx, 'CC', val)}
-                        />
-                      </td>
-                      <td className="px-4 py-3">
-                        <AwardCell
-                          breedName={row.breedName}
-                          showId={showId!}
-                          awardType="RCC"
-                          value={row.awards?.RCC || null}
-                          onChange={(val) => handleAwardChange(idx, 'RCC', val)}
-                        />
-                      </td>
-                    </tr>
-                  );
-                }
-                return null;
-              })}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
+        {notice && <p role="status" aria-live="polite" className="mb-4 rounded-lg bg-[var(--color-background-surface)] px-4 py-3 text-sm text-[var(--color-text-accent)]">{notice}</p>}
+        {pageError && <section role="alert" className="rounded-lg border border-[var(--color-border-error)] bg-[var(--color-error-muted)] p-5 text-[var(--color-text-error)]"><Heading level={3} className="text-lg">Judging data could not be loaded</Heading><Text as="p">{pageError}</Text><section className="mt-4"><Button label="Try again" variant="secondary" onClick={() => void loadGridData()} /></section></section>}
+        {loading && !pageError && <section role="status" aria-live="polite" className="py-12 text-center"><Text color="secondary">Loading show and judging records…</Text></section>}
+        {!loading && !pageError && breedRows.length === 0 && <section className="border-y border-[var(--color-border)] py-10 text-center"><Heading level={3} className="text-xl">No breed records were returned</Heading><Text as="p">The award grid returned no breed rows for this show.</Text></section>}
+        {!loading && !pageError && breedRows.length > 0 && visibleGroups.length === 0 && <p className="py-8 text-center text-[var(--color-text-secondary)]">No group matches this filter.</p>}
+
+        {!loading && !pageError && visibleGroups.map((group) => <section key={group.number} aria-labelledby={`group-${group.number}-heading`} className="mb-9">
+          <header className="mb-3 flex items-baseline gap-3 border-b border-[var(--color-border)] pb-2"><p className="font-[var(--font-family-code)] text-sm font-semibold text-[var(--color-text-accent)]">{String(group.number).padStart(2, '0')}</p><Heading level={3} id={`group-${group.number}-heading`} className="text-lg text-[var(--color-text-accent)]">{group.name || `Group ${group.number}`}</Heading><Text color="secondary">{group.breeds.length} {group.breeds.length === 1 ? 'breed' : 'breeds'}</Text></header>
+          <ul className="divide-y divide-[var(--color-border)]">{group.breeds.map((breed) => <li key={`${breed.groupNumber}-${breed.breedName}`}><article className="py-5">
+            <header className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"><Heading level={4} className="text-base font-semibold">{breed.breedName}</Heading><Text color="secondary">{breed.entryCount} {breed.entryCount === 1 ? 'entry' : 'entries'}</Text></header>
+            {breed.entryCount === 0
+              ? <p className="text-sm text-[var(--color-text-secondary)]">No entries are registered for this breed.</p>
+              : <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 2xl:grid-cols-4">{AWARD_FIELDS.map(({ type, label }) => <li key={type}><AwardEntry awardType={type} awardLabel={label} breedName={breed.breedName} showId={showId || ''} currentAward={breed.awards?.[type] || null} canRecord={canRecord} onRecord={(exhibit) => recordAward(breed, type, exhibit)} onRemove={() => { const award = breed.awards?.[type]; return award ? removeAward(breed, type, award) : Promise.resolve(); }} /></li>)}</ul>}
+          </article></li>)}</ul>
+        </section>)}
+      </section>
+
+      <footer className="mt-10 border-t border-[var(--color-border)] py-5"><Text as="p">This screen records exhibit selection and the award fields returned by the current API. It does not determine winners, class eligibility, or advancement.</Text></footer>
+    </section>
   );
 }
 

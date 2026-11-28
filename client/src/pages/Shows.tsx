@@ -11,7 +11,16 @@ const Shows: React.FC = () => {
   const [search, setSearch] = useState('');
   const [showModal, setShowModal] = useState(false);
   const [editingShow, setEditingShow] = useState<Show | null>(null);
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<{
+    show_name: string;
+    show_date: string;
+    venue: string;
+    city: string;
+    state: string;
+    country: string;
+    show_type: 'Championship' | 'Open' | 'Specialty';
+    status: Show['status'];
+  }>({
     show_name: '',
     show_date: '',
     venue: '',
@@ -19,7 +28,7 @@ const Shows: React.FC = () => {
     state: '',
     country: '',
     show_type: 'Championship' as 'Championship' | 'Open' | 'Specialty',
-    status: 'Upcoming' as 'Upcoming' | 'Ongoing' | 'Completed',
+    status: 'Upcoming',
   });
 
   const isAdmin = user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN';

@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { authService } from '../services/authService';
+import { Link, useNavigate } from 'react-router-dom';
+import { Button, Card, Heading, Text, TextInput } from '@astryxdesign/core';
+import { useAuth } from '../context/AuthContext';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
@@ -8,6 +9,7 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
+  const { login } = useAuth();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -15,68 +17,91 @@ export default function LoginPage() {
     setLoading(true);
 
     try {
-      const response = await authService.login(email, password);
-      if (response.token) {
-        localStorage.setItem('token', response.token);
-        localStorage.setItem('user', JSON.stringify(response.user));
-        navigate('/dashboard');
-      }
-    } catch (err: any) {
-      setError(err.response?.data?.error || 'Login failed. Please check your credentials.');
+      await login(email, password);
+      navigate('/dashboard');
+    } catch (err: unknown) {
+      const responseError = (err as { response?: { data?: { error?: unknown } } })
+        .response?.data?.error;
+      setError(typeof responseError === 'string'
+        ? responseError
+        : 'Sign-in failed. Check your email and password, then try again.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl shadow-xl w-full max-w-md p-8">
-        <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-gray-900">🏆 Dog Show Manager</h1>
-          <p className="text-gray-600 mt-2">Sign in to your account</p>
-        </div>
-        
-        {error && (
-          <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg text-red-700 text-sm">
-            {error}
-          </div>
-        )}
+    <main className="grid min-h-screen items-stretch px-4 py-5 sm:px-8 sm:py-8 lg:grid-cols-2 lg:gap-12 lg:px-12">
+      <section className="mx-auto flex w-full max-w-6xl flex-col lg:col-span-2 lg:grid lg:grid-cols-2 lg:items-center lg:gap-12">
+        <header className="flex min-h-48 flex-col justify-between py-4 sm:min-h-64 lg:min-h-96 lg:py-10">
+          <Link to="/login" className="inline-flex min-h-11 w-fit items-center gap-3 rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4">
+            <strong aria-hidden="true" className="grid size-10 place-items-center rounded-full border border-current font-mono text-sm">C</strong>
+            <Text type="label" className="text-lg">Cynora</Text>
+          </Link>
+          <section className="max-w-xl py-10 lg:py-0">
+            <Text type="label" color="secondary" className="uppercase tracking-widest">Show office</Text>
+            <Heading level={1} className="mt-4 max-w-lg text-5xl leading-tight sm:text-6xl">
+              The art of canine competition.
+            </Heading>
+            <Text type="large" color="secondary" className="mt-5 max-w-md">
+              A considered workspace for the people who bring each show to the ring.
+            </Text>
+            <Text type="code" color="secondary" className="mt-12 block tracking-widest">CYNORA / SHOW OFFICE</Text>
+          </section>
+        </header>
 
-        <form onSubmit={handleLogin} className="space-y-6">
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Email</label>
-            <input
+        <Card padding={6} className="mx-auto w-full max-w-md lg:justify-self-end">
+          <header className="mb-8">
+            <Text type="label" color="secondary" className="uppercase tracking-widest">Welcome back</Text>
+            <Heading level={2} className="mt-2 text-3xl">Sign in</Heading>
+            <Text type="body" color="secondary" className="mt-2">Use your Cynora account to continue.</Text>
+          </header>
+
+          {error && (
+            <section className="mb-5 rounded-md border border-[var(--color-border-error)] bg-[var(--color-error-muted)] p-3 text-[var(--color-text-error)]" role="alert" aria-live="assertive">
+              {error}
+            </section>
+          )}
+
+          <form onSubmit={handleLogin} className="flex flex-col gap-5" aria-busy={loading}>
+            <TextInput
               type="email"
+              label="Email address"
+              htmlName="email"
+              autoComplete="username"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              placeholder="admin@dogshow.com"
-              required
+              onChange={setEmail}
+              isRequired
             />
-          </div>
-          
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">Password</label>
-            <input
+            <TextInput
               type="password"
+              label="Password"
+              htmlName="password"
+              autoComplete="current-password"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-              placeholder="••••••••"
-              required
+              onChange={setPassword}
+              isRequired
             />
-          </div>
-          
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full bg-blue-600 text-white py-3 rounded-lg font-semibold hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {loading ? 'Signing in...' : 'Sign In'}
-          </button>
-        </form>
-      </div>
-    </div>
+            <Button
+              type="submit"
+              label={loading ? 'Signing in…' : 'Sign in'}
+              variant="primary"
+              size="lg"
+              width="100%"
+              isLoading={loading}
+              isDisabled={loading}
+              className="mt-2"
+            />
+          </form>
+          <Text type="supporting" color="secondary" className="mt-6 block">
+            Access is managed by your show administrator.
+          </Text>
+        </Card>
+        <footer className="mt-8 border-t border-[var(--color-border-emphasized)] pt-4 lg:col-span-2">
+          <Text type="supporting" color="secondary">Cynora · The art of canine competition</Text>
+        </footer>
+      </section>
+    </main>
   );
 }
 

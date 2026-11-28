@@ -1,7 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { dogService, Dog, CreateDogInput } from '../services/dogService';
-import { showService } from '../services/showService';
-import { registrationService } from '../services/registrationService';
 import { toast } from 'react-toastify';
 import { useAuth } from '../context/AuthContext';
 
@@ -9,11 +7,8 @@ const Dogs: React.FC = () => {
   const { user } = useAuth();
   const [dogs, setDogs] = useState<Dog[]>([]);
   const [breeds, setBreeds] = useState<string[]>([]);
-  const [shows, setShows] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
-  const [registrationModal, setRegistrationModal] = useState(false);
-  const [selectedDog, setSelectedDog] = useState<Dog | null>(null);
   const [search, setSearch] = useState('');
   const [filterBreed, setFilterBreed] = useState('');
   const [formData, setFormData] = useState<CreateDogInput>({
@@ -21,7 +16,6 @@ const Dogs: React.FC = () => {
     microchip_number: '', registration_number: '', owner_name: '', owner_address: '',
     owner_phone: '', owner_email: '', breeder_name: '', sire_info: '', dam_info: '',
   });
-  const [regData, setRegData] = useState({ show_id: '', dog_id: '' });
 
   const isAdmin = user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN';
 
@@ -32,14 +26,12 @@ const Dogs: React.FC = () => {
   const fetchData = async () => {
     try {
       setLoading(true);
-      const [dogsData, breedsData, showsData] = await Promise.all([
+      const [dogsData, breedsData] = await Promise.all([
         dogService.getAll({ search, breed: filterBreed }),
         dogService.getBreeds(),
-        showService.getAll(),
       ]);
       setDogs(dogsData);
       setBreeds(breedsData.breeds || []);
-      setShows(showsData);
     } catch (error) {
       toast.error('Failed to fetch data');
     } finally {
@@ -61,17 +53,6 @@ const Dogs: React.FC = () => {
       fetchData();
     } catch (error: any) {
       toast.error(error.response?.data?.error || 'Failed to register dog');
-    }
-  };
-
-  const handleRegister = async () => {
-    try {
-      await registrationService.create({ ...regData, autoAssignGroup: true, autoAssignClass: true });
-      toast.success('Dog registered for show successfully');
-      setRegistrationModal(false);
-      setSelectedDog(null);
-    } catch (error: any) {
-      toast.error(error.response?.data?.error || 'Failed to register');
     }
   };
 
@@ -128,7 +109,6 @@ const Dogs: React.FC = () => {
                   <td className="px-6 py-4 whitespace-nowrap">{new Date(dog.date_of_birth).toLocaleDateString()}</td>
                   {isAdmin && (
                     <td className="px-6 py-4 whitespace-nowrap text-sm space-x-2">
-                      <button onClick={() => { setSelectedDog(dog); setRegData({ ...regData, dog_id: dog.id }); setRegistrationModal(true); }} className="text-primary-600">Register</button>
                       <button onClick={() => handleDelete(dog.id)} className="text-red-600">Delete</button>
                     </td>
                   )}
@@ -172,24 +152,6 @@ const Dogs: React.FC = () => {
                 <button type="submit" className="btn-primary">Register</button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
-      {registrationModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4">
-            <h2 className="text-2xl font-bold mb-4">Register for Show</h2>
-            <div className="space-y-4">
-              <div><label className="block text-sm font-medium mb-1">Select Show *</label>
-                <select required value={regData.show_id} onChange={(e) => setRegData({ ...regData, show_id: e.target.value })} className="input-field">
-                  <option value="">Select Show</option>
-                  {shows.map((s) => <option key={s.id} value={s.id}>{s.show_name}</option>)}
-                </select></div>
-              <div className="flex justify-end space-x-3 pt-4">
-                <button onClick={() => setRegistrationModal(false)} className="btn-secondary">Cancel</button>
-                <button onClick={handleRegister} className="btn-primary">Register</button>
-              </div>
-            </div>
           </div>
         </div>
       )}
